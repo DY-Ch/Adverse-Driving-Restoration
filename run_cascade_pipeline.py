@@ -145,4 +145,30 @@ def evaluate_pipeline(
 
 
 if __name__ == "__main__":
-    evaluate_pipeline()
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Evaluate Adverse Driving Restoration Pipeline"
+    )
+    parser.add_argument(
+        "--dataset",
+        type=str,
+        default="real",
+        choices=["real", "synth", "both"],
+        help="Select dataset: real (real nighttime photos), synth (semi-synthetic pairs), both (run both)",
+    )
+    args = parser.parse_args()
+
+    if args.dataset in ("real", "both"):
+        evaluate_pipeline(
+            low_dir="custom_dataset/compound_all3/low",
+            high_dir="custom_dataset/compound_all3/none",
+            save_vis_dir="outputs/cascade_eval",
+        )
+
+    if args.dataset in ("synth", "both"):
+        evaluate_pipeline(
+            low_dir="custom_dataset/compound_synth/low",
+            high_dir="custom_dataset/compound_synth/high",
+            save_vis_dir="outputs/synth_eval",
+        )
