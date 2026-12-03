@@ -21,3 +21,8 @@ custom_dataset/compound_synth/raw_clean/
 
 # Output result images (keep or ignore as needed; ignoring recommended to keep the repo lightweight)
 outputs/
+
+# Ignore large model weights exceeding GitHub limits (keep lightweight Zero-DCE weights only)
+*.pth
+*.ckpt
+!low_light/weights/*.pth
