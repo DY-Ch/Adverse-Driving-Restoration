@@ -1,0 +1,23 @@
+# Python and VS Code temporary files
+__pycache__/
+*.py[cod]
+.vscode/
+
+# Public large datasets and auto-downloaded YOLO weights (teammates will auto-download or place them locally)
+lol_dataset/
+yolov8m.pt
+
+# Raw high-resolution images, videos, and extracted frame caches (to avoid exceeding GitHub's 100MB limit)
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.HEIC
+custom_dataset/raw_videos/
+custom_dataset/low_light_paired/low/
+custom_dataset/low_light_paired/high/
+custom_dataset/compound_all3/candidates/
+custom_dataset/compound_synth/raw_clean/
+
+# Output result images (keep or ignore as needed; ignoring recommended to keep the repo lightweight)
+outputs/
