@@ -4,8 +4,8 @@ import cv2
 import numpy as np
 import torch
 
-from .classical_lowlight import enhance_bilateral_clahe
-from .zerodce_calibrated import CalibratedZeroDCE
+from .classical_lowlight import clahe_baseline, clahe_bilateral_proposed
+from .zerodce_calibrated import DCENet
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _DEFAULT_WEIGHT = os.path.join(_BASE_DIR, "weights", "zerodce_calibrated.pth")
@@ -18,13 +18,15 @@ def enhance_lowlight(img_bgr: np.ndarray, method: str = "zerodce") -> np.ndarray
     Input : img_bgr (H, W, 3) uint8 BGR
     Output: out_bgr (H, W, 3) uint8 BGR
     """
+    if method == "clahe_baseline":
+        return clahe_baseline(img_bgr)
     if method == "clahe":
-        return enhance_bilateral_clahe(img_bgr)
+        return clahe_bilateral_proposed(img_bgr)
 
     global _MODEL_CACHE
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if _MODEL_CACHE is None:
-        model = CalibratedZeroDCE().to(device)
+        model = DCENet().to(device)
         model.load_state_dict(torch.load(_DEFAULT_WEIGHT, map_location=device))
         model.eval()
         _MODEL_CACHE = model
@@ -33,7 +35,8 @@ def enhance_lowlight(img_bgr: np.ndarray, method: str = "zerodce") -> np.ndarray
     tensor_in = torch.from_numpy(img_rgb).permute(2, 0, 1).unsqueeze(0).to(device)
 
     with torch.no_grad():
-        enhanced, _ = _MODEL_CACHE(tensor_in)
+        out = _MODEL_CACHE(tensor_in)
+        enhanced = out[0] if isinstance(out, tuple) else out
 
     out_rgb = (
         enhanced.squeeze(0).permute(1, 2, 0).cpu().numpy().clip(0, 1) * 255.0
