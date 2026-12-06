@@ -9,17 +9,11 @@ from ultralytics import YOLO
 
 from low_light.interface import enhance_lowlight
 
-# TODO: Uncomment and import once teammates complete their modules
-# from lens_flare.flare_removal import remove_flare
+from lens_flare.flare_removal import remove_flare
 from motion_blur.deblur import deblur_image
 
 
 DEBLUR_METHOD = "wiener_patch"  # or "wg_nafnet" (needs motion_blur/weights/wg_nafnet.pth)
-
-
-def remove_flare_stub(img_bgr: np.ndarray) -> np.ndarray:
-    """Chin-Ying flare removal interface stub"""
-    return img_bgr
 
 
 def deblur_stub(img_bgr: np.ndarray) -> np.ndarray:
@@ -34,9 +28,7 @@ def run_cascade(
     out = img_bgr.copy()
     for step in order:
         if step == "flare":
-            out = remove_flare_stub(
-                out
-            )  # Replace with remove_flare(out) once teammate finishes
+            out = remove_flare(out)
         elif step == "lowlight":
             out = enhance_lowlight(out, method="zerodce")
         elif step == "deblur":
