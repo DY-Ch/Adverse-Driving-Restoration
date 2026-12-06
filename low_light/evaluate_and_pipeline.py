@@ -1,15 +1,29 @@
-import glob
 import os
 import time
 
 import cv2
 import numpy as np
+from classical_lowlight import clahe_baseline, clahe_bilateral_proposed
 from skimage.metrics import peak_signal_noise_ratio as psnr
 from skimage.metrics import structural_similarity as ssim
 from ultralytics import YOLO
-
-from classical_lowlight import clahe_baseline, clahe_bilateral_proposed
 from zerodce_calibrated import ZeroDCEInferencer
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+
+
+def _resolve_path(path: str) -> str:
+    """Resolve relative paths cleanly against CWD, ROOT_DIR, or SCRIPT_DIR."""
+    if os.path.isabs(path) or os.path.exists(path):
+        return os.path.normpath(path)
+    root_candidate = os.path.join(ROOT_DIR, path)
+    if os.path.exists(root_candidate):
+        return os.path.normpath(root_candidate)
+    script_candidate = os.path.join(SCRIPT_DIR, path)
+    if os.path.exists(script_candidate):
+        return os.path.normpath(script_candidate)
+    return os.path.normpath(root_candidate)
 
 
 # =========================================================================
@@ -38,7 +52,7 @@ def run_lowlight_stage(
 
 
 # =========================================================================
-# Batch Evaluation on lol_dataset/eval15 and Downstream YOLOv8m Verification
+# Batch Evaluation and Downstream YOLOv8m Verification
 # =========================================================================
 def evaluate_dataset(
     low_dir: str = "lol_dataset/eval15/low",
@@ -46,9 +60,24 @@ def evaluate_dataset(
     save_vis_dir: str = "outputs/eval15_comparisons",
     weights_base: str = "weights/zerodce_baseline.pth",
     weights_cal: str = "weights/zerodce_calibrated.pth",
+    dataset_label: str = "Dataset",
 ):
+    low_dir = _resolve_path(low_dir)
+    high_dir = _resolve_path(high_dir)
+    save_vis_dir = os.path.normpath(
+        os.path.join(ROOT_DIR, save_vis_dir)
+        if not os.path.isabs(save_vis_dir)
+        else save_vis_dir
+    )
+    weights_base = _resolve_path(weights_base)
+    weights_cal = _resolve_path(weights_cal)
+
     os.makedirs(save_vis_dir, exist_ok=True)
-    yolo = YOLO("yolov8m.pt")
+    yolo = YOLO(
+        _resolve_path("yolov8m.pt")
+        if os.path.exists(_resolve_path("yolov8m.pt"))
+        else "yolov8m.pt"
+    )
     target_classes = [0, 1, 2, 9]  # person, bicycle, car, traffic light
 
     methods = {
@@ -60,17 +89,38 @@ def evaluate_dataset(
     if os.path.exists(weights_base):
         base_inf = ZeroDCEInferencer(weights_path=weights_base)
         methods["4_ZeroDCE_Base"] = base_inf.enhance_bgr
+    else:
+        print(f"[Warning] Baseline weights not found at: {weights_base}")
+
     if os.path.exists(weights_cal):
         cal_inf = ZeroDCEInferencer(weights_path=weights_cal)
         methods["5_ZeroDCE_Calib"] = cal_inf.enhance_bgr
+    else:
+        print(f"[Warning] Calibrated weights not found at: {weights_cal}")
 
     records = {
         name: {"PSNR": [], "SSIM": [], "FPS": [], "Detections": [], "Conf": []}
         for name in methods
     }
-    low_paths = sorted(glob.glob(os.path.join(low_dir, "*.*")))
 
-    print(f"Starting evaluation on {len(low_paths)} test images...")
+    valid_exts = (".jpg", ".jpeg", ".png")
+    low_paths = (
+        sorted(
+            os.path.join(low_dir, f)
+            for f in os.listdir(low_dir)
+            if f.lower().endswith(valid_exts)
+        )
+        if os.path.isdir(low_dir)
+        else []
+    )
+
+    if not low_paths:
+        print(f"[Error] No images found in: {low_dir}")
+        return
+
+    print(
+        f"\n>>> [{dataset_label}] Starting evaluation on {len(low_paths)} test images from {low_dir}..."
+    )
     for low_path in low_paths:
         fname = os.path.basename(low_path)
         high_path = os.path.join(high_dir, fname)
@@ -97,7 +147,6 @@ def evaluate_dataset(
             records[name]["Detections"].append(num_det)
             records[name]["Conf"].append(avg_conf)
 
-            # Draw YOLO bounding boxes and add method labels to export visual comparison images
             annotated = preds.plot()
             cv2.putText(
                 annotated,
@@ -123,11 +172,11 @@ def evaluate_dataset(
             )
             vis_panels.append(gt_labeled)
 
-        # Horizontally stack and save all methods
         combined_vis = np.hstack(vis_panels)
         cv2.imwrite(os.path.join(save_vis_dir, f"compare_{fname}"), combined_vis)
 
-    print("\n" + "=" * 82)
+    print(f"\n[{dataset_label}] Results Summary")
+    print("=" * 82)
     print(
         f"{'Method':<22} | {'PSNR (dB)':<10} | {'SSIM':<8} | {'FPS':<8} | {'Total Det':<10} | {'Avg Conf':<8}"
     )
@@ -142,13 +191,22 @@ def evaluate_dataset(
             f"{name:<22} | {mean_psnr:<10} | {mean_ssim:<8} | {mean_fps:<8} | {tot_det:<10} | {mean_conf:<8}"
         )
     print("=" * 82)
-    print(f"Visual comparison images saved to: {save_vis_dir}/")
+    print(f"Visual comparison images saved to: {save_vis_dir}{os.sep}")
 
 
 if __name__ == "__main__":
-    # evaluate_dataset()
+    # 1. Public Benchmark: LOL-eval15 (15 indoor/outdoor paired images)
+    evaluate_dataset(
+        low_dir="lol_dataset/eval15/low",
+        high_dir="lol_dataset/eval15/high",
+        save_vis_dir="outputs/eval15_comparisons",
+        dataset_label="Public Benchmark: LOL-eval15",
+    )
+
+    # 2. Custom Real-World Nighttime Driving Dataset (20 paired 1440x1080 images)
     evaluate_dataset(
         low_dir="custom_dataset/low_light_paired/low_1080p",
         high_dir="custom_dataset/low_light_paired/high_1080p",
         save_vis_dir="outputs/custom_lowlight_comparisons",
+        dataset_label="Custom Nighttime Paired (1440x1080)",
     )

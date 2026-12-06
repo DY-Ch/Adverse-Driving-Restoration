@@ -48,6 +48,10 @@ def evaluate_pipeline(
     high_dir: str = "custom_dataset/compound_all3/none",
     save_vis_dir: str = "outputs/cascade_eval",
 ):
+    low_dir = os.path.normpath(low_dir)
+    high_dir = os.path.normpath(high_dir)
+    save_vis_dir = os.path.normpath(save_vis_dir)
+
     os.makedirs(save_vis_dir, exist_ok=True)
     valid_exts = (".jpg", ".jpeg", ".png")
     low_paths = (
@@ -158,7 +162,7 @@ def evaluate_pipeline(
             f"{name:<20} | {psnr_str:<10} | {ssim_str:<8} | {fps_str:<8} | {s['dets']:<10} | {conf_str:<8}"
         )
     print("=" * 82)
-    print(f"Visual comparisons saved to: {save_vis_dir}/")
+    print(f"Visual comparisons saved to: {save_vis_dir}{os.sep}")
 
 
 if __name__ == "__main__":
