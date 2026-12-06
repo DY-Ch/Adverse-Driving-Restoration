@@ -44,7 +44,7 @@ Adverse-Driving-Restoration/
 conda create -n py311 python=3.11 -y
 conda activate py311
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
-pip install opencv-python scikit-image ultralytics numpy matplotlib
+pip install opencv-python scikit-image ultralytics numpy matplotlib scipy
 ```
 
 ## Module Integration Contract (For Teammates)
@@ -60,6 +60,25 @@ To ensure seamless integration into `run_cascade_pipeline.py`, each module must 
 2. `low_light/interface.py`: `def enhance_lowlight(img_bgr: np.ndarray, method: str = "zerodce") -> np.ndarray:` (Implemented)
 
 3. `motion_blur/deblur.py`: `def deblur_image(img_bgr: np.ndarray) -> np.ndarray:`
+
+## Optional: Wiener-Guided NAFNet (`wg_nafnet`)
+`motion_blur/deblur.py` offers two methods: `"wiener_patch"` (classical blind patch-wise Wiener, **no weights needed, the default**) and `"wg_nafnet"` (Wiener output + confidence map fed to a fine-tuned NAFNet). The WG-NAFNet checkpoint (272 MB) is not committed. Get it either way, then set `DEBLUR_METHOD = "wg_nafnet"` in `run_cascade_pipeline.py`. Run everything from the repo root.
+
+**Option A (fast): download the pre-trained checkpoint** (~1 min)
+```bash
+python -m motion_blur.download_wg_ckpt        # -> motion_blur/weights/wg_nafnet.pth
+```
+If the script is blocked by Drive quota, download it manually from [Google Drive](https://drive.google.com/file/d/1_BSEqnlSLZV_0kEFnjCSYW5bdmS2pggf/view) and save it to that path.
+
+**Option B: train it yourself** (GPU, ~20k iterations)
+```bash
+pip install tqdm gdown
+python -m motion_blur.download_weights        # official GoPro NAFNet init -> motion_blur/weights/
+bash scripts/download_gopro.sh                # GoPro train/test (~9 GB) -> data/GOPRO_Large/
+python -m motion_blur.train_wg_nafnet --gopro-root data/GOPRO_Large --iters 20000 --batch 8 --workers 8 --amp
+# resume: add --resume motion_blur/checkpoints/wg_nafnet/last.pth
+```
+The best weights are exported automatically to `motion_blur/weights/wg_nafnet.pth`.
 
 ## Running the Cascaded Evaluation
 From the repository root directory:
