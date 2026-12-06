@@ -86,8 +86,11 @@ def evaluate_pipeline(
     pipelines = {
         "1_Raw_Input": lambda x: x,
         "2_LowLight_Only": lambda x: enhance_lowlight(x, method="zerodce"),
-        "3_Full_Cascade": lambda x: run_cascade(
+        "3_Cascade_FlareFirst": lambda x: run_cascade(
             x, order=("flare", "lowlight", "deblur")
+        ),
+        "4_Cascade_LightFirst": lambda x: run_cascade(
+            x, order=("lowlight", "flare", "deblur")
         ),
     }
 
@@ -134,7 +137,12 @@ def evaluate_pipeline(
             )
             vis_panels.append(annotated)
 
-        cv2.imwrite(os.path.join(save_vis_dir, f"vis_{fname}"), np.hstack(vis_panels))
+        top_row = np.hstack(vis_panels[:2])
+        bot_row = np.hstack(vis_panels[2:])
+        cv2.imwrite(
+            os.path.join(save_vis_dir, f"vis_{fname}"),
+            np.vstack([top_row, bot_row]),
+        )
 
     print("\n" + "=" * 82)
     print(
