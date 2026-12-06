@@ -1,4 +1,3 @@
-import glob
 import os
 
 import cv2
@@ -166,22 +165,30 @@ def main():
     for d in [raw_dir, flare_dir, high_dir, low_dir]:
         os.makedirs(d, exist_ok=True)
 
-    exts = ("*.jpg", "*.jpeg", "*.png", "*.JPG", "*.JPEG", "*.PNG")
-    raw_files = []
-    for ext in exts:
-        raw_files.extend(glob.glob(os.path.join(raw_dir, ext)))
-    raw_files = sorted(raw_files)
+    valid_exts = (".jpg", ".jpeg", ".png")
+    raw_files = sorted(
+        os.path.join(raw_dir, f)
+        for f in os.listdir(raw_dir)
+        if f.lower().endswith(valid_exts)
+    )
 
     if not raw_files:
         print(
-            f"No clean daytime source images found! Please place 20 daytime street images in:\n  {raw_dir}"
+            f"No clean daytime source images found! Please place daytime street images in:\n  {raw_dir}"
         )
         return
 
-    flare_files = []
-    for ext in exts:
-        flare_files.extend(glob.glob(os.path.join(flare_dir, ext)))
-    flare_files = sorted(flare_files)
+    flare_files = sorted(
+        os.path.join(flare_dir, f)
+        for f in os.listdir(flare_dir)
+        if f.lower().endswith(valid_exts)
+    )
+
+    # Clear previous outputs to prevent stale files
+    for out_dir in (high_dir, low_dir):
+        for old_f in os.listdir(out_dir):
+            if old_f.lower().endswith(valid_exts):
+                os.remove(os.path.join(out_dir, old_f))
 
     mode_str = (
         f"external flare layers ({len(flare_files)} images)"

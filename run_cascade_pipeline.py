@@ -1,4 +1,3 @@
-import glob
 import os
 import time
 
@@ -50,17 +49,27 @@ def evaluate_pipeline(
     save_vis_dir: str = "outputs/cascade_eval",
 ):
     os.makedirs(save_vis_dir, exist_ok=True)
-    low_paths = sorted(glob.glob(os.path.join(low_dir, "*.*")))
+    valid_exts = (".jpg", ".jpeg", ".png")
+    low_paths = (
+        sorted(
+            os.path.join(low_dir, f)
+            for f in os.listdir(low_dir)
+            if f.lower().endswith(valid_exts)
+        )
+        if os.path.isdir(low_dir)
+        else []
+    )
     if not low_paths:
         print(f"No test images found: {low_dir}")
         return
 
-    has_gt = os.path.exists(high_dir)
-    high_paths = (
-        sorted(glob.glob(os.path.join(high_dir, "*.*")))
-        if has_gt
-        else [None] * len(low_paths)
-    )
+    has_gt = os.path.isdir(high_dir)
+    high_paths = [
+        os.path.join(high_dir, os.path.basename(lp)) if has_gt else None
+        for lp in low_paths
+    ]
+    if has_gt:
+        has_gt = all(os.path.isfile(hp) for hp in high_paths)
 
     yolo = YOLO("yolov8m.pt")
     road_classes = [
