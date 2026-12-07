@@ -24,12 +24,12 @@ Adverse-Driving-Restoration/
 ├── custom_dataset/                 # Self-collected 1440x1080 test datasets
 │   ├── low_light_paired/           # 20 paired nocturnal scenes (low_1080p / high_1080p)
 │   ├── compound_all3/              # 20 real handheld nocturnal compound frames (no GT)
-│   └── compound_synth/             # 20 semi-synthetic paired compound frames (generated via synthesize_compound.py)
+│   └── compound_synth/             # 40 semi-synthetic paired compound frames (generated via synthesize_compound.py)
 ├── scripts/                        # Data preprocessing & synthesis utilities
 │   ├── extract_frames.py
 │   ├── resize_custom_data.py
 │   └── synthesize_compound.py
-├── lens_flare/                     # Chin-Ying's workspace
+├── lens_flare/                     # Chin-Ying's workspace (flare_removal.py, classical.py, uformer_arch.py)
 ├── low_light/                      # Dong-Yue's workspace
 │   ├── classical_lowlight.py
 │   ├── zerodce_calibrated.py
@@ -37,14 +37,14 @@ Adverse-Driving-Restoration/
 │   ├── evaluate_and_pipeline.py
 │   ├── interface.py
 │   └── weights/
-└── motion_blur/                    # Po-Chung's workspace
+└── motion_blur/                    # Po-Chung's workspace (deblur.py, wiener.py, nafnet.py)
 ```
 ## Environment Setup
 ```bash
 conda create -n py311 python=3.11 -y
 conda activate py311
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
-pip install opencv-python scikit-image ultralytics numpy matplotlib scipy
+pip install opencv-python scikit-image ultralytics numpy matplotlib scipy einops
 ```
 
 ## Module Integration Contract (For Teammates)
@@ -55,14 +55,14 @@ To ensure seamless integration into `run_cascade_pipeline.py`, each module must 
 - Output: `out_bgr` — `np.ndarray` of shape `(H, W, 3)`, dtype `uint8`, **BGR** channel order.
 
 ### Required function signatures:
-1. `lens_flare/flare_removal.py`: `def remove_flare(img_bgr: np.ndarray) -> np.ndarray:`
+1. `lens_flare/flare_removal.py`: `def remove_flare(img_bgr: np.ndarray) -> np.ndarray:` (Implemented)
 
 2. `low_light/interface.py`: `def enhance_lowlight(img_bgr: np.ndarray, method: str = "zerodce") -> np.ndarray:` (Implemented)
 
-3. `motion_blur/deblur.py`: `def deblur_image(img_bgr: np.ndarray) -> np.ndarray:`
+3. `motion_blur/deblur.py`: `def deblur_image(img_bgr: np.ndarray) -> np.ndarray:` (Implemented)
 
 ## Optional: Wiener-Guided NAFNet (`wg_nafnet`)
-`motion_blur/deblur.py` offers two methods: `"wiener_patch"` (classical blind patch-wise Wiener, **no weights needed, the default**) and `"wg_nafnet"` (Wiener output + confidence map fed to a fine-tuned NAFNet). The WG-NAFNet checkpoint (272 MB) is not committed. Get it either way, then set `DEBLUR_METHOD = "wg_nafnet"` in `run_cascade_pipeline.py`. Run everything from the repo root.
+`motion_blur/deblur.py` offers two methods: `"wiener_patch"` (classical blind patch-wise Wiener, **no weights needed**) and `"wg_nafnet"` (Wiener output + confidence map fed to a fine-tuned NAFNet, **current default in `run_cascade_pipeline.py`**). The WG-NAFNet checkpoint (272 MB) is not committed. Get it either way, or switch `DEBLUR_METHOD = "wiener_patch"` in `run_cascade_pipeline.py`. Run everything from the repo root.
 
 **Option A (fast): download the pre-trained checkpoint** (~1 min)
 ```bash
@@ -83,9 +83,10 @@ The best weights are exported automatically to `motion_blur/weights/wg_nafnet.pt
 ## Running the Cascaded Evaluation
 From the repository root directory:
 ```bash
-python run_cascade_pipeline.py --dataset real   # Real nighttime frames -> outputs/cascade_eval/
-python run_cascade_pipeline.py --dataset synth  # Semi-synthetic paired frames -> outputs/synth_eval/
-python run_cascade_pipeline.py --dataset both   # Run both datasets
+python run_cascade_pipeline.py --dataset real               # Real nighttime frames -> outputs/cascade_eval/
+python run_cascade_pipeline.py --dataset synth              # Semi-synthetic paired frames -> outputs/synth_eval/
+python run_cascade_pipeline.py --dataset both               # Run both datasets (2x2 grid)
+python run_cascade_pipeline.py --dataset both --mode full   # Include Classical cascade & DeblurFirst ablation (2x3 grid)
 ```
 The script automatically benchmarks PSNR, SSIM (when ground truth is present), inference FPS, and YOLOv8m road-object detections (`person`, `bicycle`, `car`, `motorcycle`, `bus`, `truck`, `traffic light`, `stop sign`), saving visual comparison grids to `outputs/`.
 

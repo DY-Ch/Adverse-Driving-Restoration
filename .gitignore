@@ -1,6 +1,7 @@
-# Python and VS Code temporary files
+# Python, macOS, and VS Code temporary files
 __pycache__/
 *.py[cod]
+.DS_Store
 .vscode/
 
 # Public large datasets and auto-downloaded YOLO weights (teammates will auto-download or place them locally)
